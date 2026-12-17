@@ -227,6 +227,7 @@ public class SellScreen {
                 a.toast("مفيش فواتير معلّقة");
                 return;
             }
+            final android.app.AlertDialog[] dialogHolder = new android.app.AlertDialog[1];
             LinearLayout box = Ui.col(a);
             box.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
             for (final String[] h : held) {
@@ -234,12 +235,16 @@ public class SellScreen {
                 row.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
                 row.addView(Ui.tb(a, h[2] + " · " + M.hm(Long.parseLong(h[1])), 14, Ui.TXT), Ui.weight(1));
                 row.setClickable(true);
-                row.setOnClickListener(v -> restoreHeld(h));
+                row.setOnClickListener(v -> {
+                    if (dialogHolder[0] != null) dialogHolder[0].dismiss();
+                    restoreHeld(h);
+                });
                 box.addView(row);
                 box.addView(Ui.divider(a));
             }
-            new android.app.AlertDialog.Builder(a).setTitle("الفواتير المعلّقة").setView(box)
-                    .setNegativeButton("إلغاء", null).show();
+            dialogHolder[0] = new android.app.AlertDialog.Builder(a).setTitle("الفواتير المعلّقة").setView(box)
+                    .setNegativeButton("إلغاء", null).create();
+            dialogHolder[0].show();
             return;
         }
         StringBuilder data = new StringBuilder();
