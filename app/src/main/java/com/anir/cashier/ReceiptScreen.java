@@ -118,8 +118,12 @@ public class ReceiptScreen {
         if (sale.kind.equals("sale") && !"refunded".equals(sale.status)) {
             LinearLayout refundBox = Ui.col(a);
             refundBox.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), Ui.dp(a, 10));
-            refundBox.addView(Ui.button(a, "إرجاع الفاتورة كاملة", 0x33EF5350, Ui.DANGER, v ->
-                    a.confirm("إرجاع الفاتورة", "هيتم إرجاع " + M.moneyCur(sale.total, a.cur()) + " وترجيع الكميات للمخزون", () -> doRefund())));
+            if ("partial".equals(sale.status)) {
+                TextView st = Ui.pill(a, "مرتجع جزئياً", Ui.AMBER);
+                refundBox.addView(st);
+            }
+            refundBox.addView(Ui.button(a, "إرجاع جزء من الفاتورة", 0x33EF5350, Ui.DANGER, v ->
+                    a.push(new RefundScreen(a, sale.id).build())));
             root.addView(refundBox);
         }
         return root;
