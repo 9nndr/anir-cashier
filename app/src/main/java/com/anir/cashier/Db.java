@@ -322,8 +322,13 @@ public class Db extends SQLiteOpenHelper {
     }
 
     public long profit(long from, long to) {
-        Cursor c = getReadableDatabase().rawQuery("SELECT COALESCE(SUM(si.total - si.cost*si.qty),0)"
-                + " FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.ts>=? AND s.ts<? AND s.demo=0",
+        Cursor c = getReadableDatabase().rawQuery(
+                "SELECT COALESCE(SUM((s.subtotal - s.discount)"
+                        + " - (CASE WHEN s.kind='refund' THEN -1 ELSE 1 END) * COALESCE(it.cost,0)),0)"
+                        + " FROM sales s LEFT JOIN"
+                        + " (SELECT sale_id, SUM(cost*qty) AS cost FROM sale_items GROUP BY sale_id) it"
+                        + " ON it.sale_id = s.id"
+                        + " WHERE s.ts>=? AND s.ts<? AND s.demo=0",
                 new String[]{String.valueOf(from), String.valueOf(to)});
         long p = c.moveToFirst() ? c.getLong(0) : 0;
         c.close();
