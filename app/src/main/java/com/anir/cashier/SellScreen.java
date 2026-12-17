@@ -44,6 +44,10 @@ public class SellScreen {
         head.addView(titleBox, Ui.weight(1));
         TextView free = Ui.ghost(a, "مبلغ حر", Ui.TXT, v -> freeAmount());
         head.addView(free);
+        TextView hold = Ui.ghost(a, "تعليق", Ui.TXT, v -> holdSale());
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.setMarginStart(Ui.dp(a, 6));
+        head.addView(hold, hlp);
         root.addView(head);
 
         // search
@@ -214,6 +218,57 @@ public class SellScreen {
         search.setText("");
         updateBar();
         a.toast(p.name + " اتضاف");
+    }
+
+    private void holdSale() {
+        if (a.cart.isEmpty()) {
+            java.util.List<String[]> held = a.db.heldSales();
+            if (held.isEmpty()) {
+                a.toast("مفيش فواتير معلّقة");
+                return;
+            }
+            LinearLayout box = Ui.col(a);
+            box.setPadding(Ui.dp(a, 16), 0, Ui.dp(a, 16), 0);
+            for (final String[] h : held) {
+                LinearLayout row = Ui.row(a);
+                row.setPadding(0, Ui.dp(a, 10), 0, Ui.dp(a, 10));
+                row.addView(Ui.tb(a, h[2] + " · " + M.hm(Long.parseLong(h[1])), 14, Ui.TXT), Ui.weight(1));
+                row.setClickable(true);
+                row.setOnClickListener(v -> restoreHeld(h));
+                box.addView(row);
+                box.addView(Ui.divider(a));
+            }
+            new android.app.AlertDialog.Builder(a).setTitle("الفواتير المعلّقة").setView(box)
+                    .setNegativeButton("إلغاء", null).show();
+            return;
+        }
+        StringBuilder data = new StringBuilder();
+        for (Model.Line l : a.cart) {
+            data.append(l.productId).append("|").append(l.name.replace("|", " ")).append("|")
+                    .append(l.price).append("|").append(l.cost).append("|").append(l.qty).append(";");
+        }
+        final String payload = data.toString();
+        a.prompt("تعليق الفاتورة", "اسم أو رقم للفاتورة", "", label -> {
+            a.db.saveHeld(label.isEmpty() ? "فاتورة" : label, payload);
+            a.clearCart();
+            a.showTab(0);
+            a.toast("اتعلقت");
+        });
+    }
+
+    private void restoreHeld(String[] h) {
+        a.clearCart();
+        for (String part : h[3].split(";")) {
+            if (part.isEmpty()) continue;
+            String[] f = part.split(java.util.regex.Pattern.quote("|"));
+            if (f.length < 5) continue;
+            Model.Line l = new Model.Line(Long.parseLong(f[0]), f[1], Long.parseLong(f[2]), Integer.parseInt(f[4]));
+            l.cost = Long.parseLong(f[3]);
+            a.cart.add(l);
+        }
+        a.db.deleteHeld(Long.parseLong(h[0]));
+        a.showTab(0);
+        a.toast("رجعت للسلة");
     }
 
     private void freeAmount() {
