@@ -121,6 +121,15 @@ public class ReceiptScreen {
             if ("partial".equals(sale.status)) {
                 TextView st = Ui.pill(a, "مرتجع جزئياً", Ui.AMBER);
                 refundBox.addView(st);
+            } else {
+                TextView full = Ui.button(a, "إرجاع الفاتورة كاملة", 0x33EF5350, Ui.DANGER, v ->
+                        new android.app.AlertDialog.Builder(a).setTitle("إرجاع الفاتورة كاملة")
+                                .setMessage("هيتم إرجاع كل الكميات وترجيعها للمخزون")
+                                .setPositiveButton("تأكيد", (d, w) -> doRefund())
+                                .setNegativeButton("إلغاء", null).show());
+                LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 50));
+                flp.setMargins(0, 0, 0, Ui.dp(a, 8));
+                refundBox.addView(full, flp);
             }
             refundBox.addView(Ui.button(a, "إرجاع جزء من الفاتورة", 0x33EF5350, Ui.DANGER, v ->
                     a.push(new RefundScreen(a, sale.id).build())));
