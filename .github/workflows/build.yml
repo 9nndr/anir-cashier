@@ -1,0 +1,59 @@
+name: Build signed APK
+
+# Manual only: nothing builds or publishes on push.
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "versionName for this build (optional)"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-33" "build-tools;33.0.2" >/dev/null
+
+      - name: Restore signing material from repository secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "::error::KEYSTORE_BASE64 secret is missing"; exit 1; fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > anir-cashier.jks
+          printf '%s' "$KEYSTORE_PASSWORD" > .kspass
+          chmod 600 anir-cashier.jks .kspass
+
+      - name: Build release APK
+        run: gradle --no-daemon assembleRelease
+
+      - name: Verify signing certificate
+        run: |
+          BT="$ANDROID_SDK_ROOT/build-tools/33.0.2"
+          "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee /tmp/certs.txt
+          grep -q "3e836e0b95be9863271282e2efa54029ab05250bcc0477269d103fb907c461a5" /tmp/certs.txt \
+            || { echo "::error::APK is not signed with the expected key"; exit 1; }
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnirCashier-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f anir-cashier.jks .kspass
