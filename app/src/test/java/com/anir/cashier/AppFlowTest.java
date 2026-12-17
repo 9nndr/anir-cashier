@@ -203,7 +203,8 @@ public class AppFlowTest {
         clickText("تأكيد الدفع النقدي");
         assertEquals(59, Db.get(activity).byBarcode("1001").stock);
 
-        assertTrue(clickText("إرجاع الفاتورة كاملة"));
+        assertTrue(clickText("إرجاع جزء من الفاتورة"));
+        assertTrue(clickText("تأكيد الإرجاع"));
         assertTrue(clickInDialog("تأكيد"));
         shot("10-refund-receipt");
 
@@ -226,7 +227,8 @@ public class AppFlowTest {
         clickText("بدء محاكاة الدفع");
         ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS);
         clickText("حفظ الفاتورة (تجريبي)");
-        assertTrue(clickText("إرجاع الفاتورة كاملة"));
+        assertTrue(clickText("إرجاع جزء من الفاتورة"));
+        assertTrue(clickText("تأكيد الإرجاع"));
         assertTrue(clickInDialog("تأكيد"));
         assertEquals(60, Db.get(activity).byBarcode("1001").stock);
         Model.Totals t = Db.get(activity).totals(0, System.currentTimeMillis() + 1000);
@@ -261,6 +263,46 @@ public class AppFlowTest {
             int n;
             while ((n = in.read(b)) > 0) out.write(b, 0, n);
         }
+    }
+
+    @Test
+    public void upgradesV1DatabaseInPlace() throws Exception {
+        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
+        app.deleteDatabase("cashier.db");
+        Db.resetForTests();
+        java.io.File f = app.getDatabasePath("cashier.db");
+        if (f.getParentFile() != null) f.getParentFile().mkdirs();
+        android.database.sqlite.SQLiteDatabase d = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(f, null);
+        d.execSQL("CREATE TABLE products(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, barcode TEXT,"
+                + " price INTEGER NOT NULL DEFAULT 0, cost INTEGER NOT NULL DEFAULT 0, stock INTEGER NOT NULL DEFAULT 0,"
+                + " tracked INTEGER NOT NULL DEFAULT 1, unit TEXT, category TEXT, active INTEGER NOT NULL DEFAULT 1)");
+        d.execSQL("CREATE TABLE sales(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, cashier TEXT,"
+                + " kind TEXT NOT NULL DEFAULT 'sale', subtotal INTEGER NOT NULL DEFAULT 0, discount INTEGER NOT NULL DEFAULT 0,"
+                + " tax INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, tender TEXT, paid INTEGER NOT NULL DEFAULT 0,"
+                + " change INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'completed', ref_sale INTEGER, note TEXT,"
+                + " shift_id INTEGER, demo INTEGER NOT NULL DEFAULT 0)");
+        d.execSQL("CREATE TABLE sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT, sale_id INTEGER NOT NULL,"
+                + " product_id INTEGER, name TEXT, price INTEGER, qty INTEGER, total INTEGER)");
+        d.execSQL("CREATE TABLE shifts(id INTEGER PRIMARY KEY AUTOINCREMENT, opened_at INTEGER NOT NULL, closed_at INTEGER,"
+                + " opening_cash INTEGER NOT NULL DEFAULT 0, counted_cash INTEGER, cashier TEXT, status TEXT NOT NULL DEFAULT 'open')");
+        d.execSQL("CREATE TABLE settings(k TEXT PRIMARY KEY, v TEXT)");
+        d.execSQL("INSERT INTO products(name,barcode,price,stock,tracked,category) VALUES('قهوة','1001',2500,10,1,'مشروبات')");
+        d.execSQL("INSERT INTO sales(ts,cashier,kind,subtotal,total,tender,status,demo) VALUES(1,'أنير','sale',2500,2500,'cash','completed',0)");
+        d.execSQL("INSERT INTO sale_items(sale_id,product_id,name,price,qty,total) VALUES(1,1,'قهوة',2500,1,2500)");
+        d.execSQL("INSERT INTO settings(k,v) VALUES('seeded','1')");
+        d.setVersion(1);
+        d.close();
+
+        Db db = Db.get(app);
+        assertEquals(1, db.sales(0, System.currentTimeMillis() + 1000, "", 10).size());
+        java.util.HashSet<String> cols = new java.util.HashSet<>();
+        android.database.Cursor c = db.getReadableDatabase().rawQuery("PRAGMA table_info(sale_items)", null);
+        while (c.moveToNext()) cols.add(c.getString(c.getColumnIndexOrThrow("name")));
+        c.close();
+        assertTrue("cost column added", cols.contains("cost"));
+        assertTrue("discount column added", cols.contains("discount"));
+        assertEquals(2500, db.items(1).get(0).price);
+        assertEquals(10, db.byBarcode("1001").stock);
     }
 
     @Test
