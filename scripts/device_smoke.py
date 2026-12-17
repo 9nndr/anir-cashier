@@ -165,7 +165,9 @@ def login_if_needed():
 
 
 def pay_cash(tendered="100"):
-    tap("الدفع", settle=2.0)
+    if not tap("الدفع", required=False, settle=2.0):
+        if has("متابعة الدفع"):
+            done.append("cart already open, went straight to payment")
     tap("متابعة الدفع", settle=2.0)
     tap(tendered, required=False, settle=1.0)
     tap("تأكيد الدفع النقدي", settle=2.5, note="cash payment confirmed")
@@ -267,6 +269,7 @@ def _():
     tap("طباعة", required=False, settle=2.5)
     if has("إلغاء"):
         tap("إلغاء", required=False, settle=1.2)
+    tap("تمام", required=False, settle=1.5)
     tap("فاتورة جديدة", required=False, settle=2.0)
 
 
@@ -388,6 +391,8 @@ def _():
     pay_cash("100")
     if tap("إرجاع جزء من الفاتورة", required=False, settle=2.5):
         done.append("partial refund screen opened")
+        if tap("−", required=False, settle=1.2):
+            done.append("refund quantity reduced to make it a partial refund")
         if tap("تأكيد الإرجاع", required=False, settle=2.0):
             tap("تأكيد", required=False, settle=2.5, note="partial refund confirmed")
         if has("مرتجع جزئياً") or has("إيصال إرجاع"):
