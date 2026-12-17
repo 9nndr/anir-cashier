@@ -12,7 +12,7 @@ import java.util.List;
 
 public class Db extends SQLiteOpenHelper {
     private static final String NAME = "cashier.db";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private static Db instance;
 
     public static synchronized Db get(Context c) {
@@ -44,11 +44,14 @@ public class Db extends SQLiteOpenHelper {
                 + " change INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'completed',"
                 + " ref_sale INTEGER, note TEXT, shift_id INTEGER, demo INTEGER NOT NULL DEFAULT 0)");
         d.execSQL("CREATE TABLE sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT, sale_id INTEGER NOT NULL,"
-                + " product_id INTEGER, name TEXT, price INTEGER, qty INTEGER, total INTEGER)");
+                + " product_id INTEGER, name TEXT, price INTEGER, qty INTEGER, total INTEGER,"
+                + " cost INTEGER NOT NULL DEFAULT 0, discount INTEGER NOT NULL DEFAULT 0)");
         d.execSQL("CREATE TABLE shifts(id INTEGER PRIMARY KEY AUTOINCREMENT, opened_at INTEGER NOT NULL,"
                 + " closed_at INTEGER, opening_cash INTEGER NOT NULL DEFAULT 0, counted_cash INTEGER,"
                 + " cashier TEXT, status TEXT NOT NULL DEFAULT 'open')");
         d.execSQL("CREATE TABLE settings(k TEXT PRIMARY KEY, v TEXT)");
+        d.execSQL("CREATE TABLE held(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL,"
+                + " label TEXT, data TEXT)");
         d.execSQL("CREATE INDEX idx_sales_ts ON sales(ts)");
         d.execSQL("CREATE INDEX idx_items_sale ON sale_items(sale_id)");
         d.execSQL("CREATE INDEX idx_products_barcode ON products(barcode)");
@@ -56,7 +59,14 @@ public class Db extends SQLiteOpenHelper {
     }
 
     @Override
-    public void onUpgrade(SQLiteDatabase d, int o, int n) {}
+    public void onUpgrade(SQLiteDatabase d, int o, int n) {
+        if (o < 2) {
+            try { d.execSQL("ALTER TABLE sale_items ADD COLUMN cost INTEGER NOT NULL DEFAULT 0"); } catch (Exception ignored) {}
+            try { d.execSQL("ALTER TABLE sale_items ADD COLUMN discount INTEGER NOT NULL DEFAULT 0"); } catch (Exception ignored) {}
+            d.execSQL("CREATE TABLE IF NOT EXISTS held(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL,"
+                    + " label TEXT, data TEXT)");
+        }
+    }
 
     private void seed(SQLiteDatabase d) {
         String[][] rows = {
@@ -248,6 +258,8 @@ public class Db extends SQLiteOpenHelper {
                 iv.put("price", l.price);
                 iv.put("qty", l.qty);
                 iv.put("total", l.total());
+                iv.put("cost", l.cost);
+                iv.put("discount", l.discount);
                 d.insert("sale_items", null, iv);
                 if (l.productId > 0 && !s.demo) {
                     d.execSQL("UPDATE products SET stock=stock+? WHERE id=? AND tracked=1",
@@ -256,7 +268,7 @@ public class Db extends SQLiteOpenHelper {
             }
             if (s.kind.equals("refund") && s.refSale > 0) {
                 ContentValues sv = new ContentValues();
-                sv.put("status", "refunded");
+                sv.put("status", fullyRefunded(d, s.refSale) ? "refunded" : "partial");
                 d.update("sales", sv, "id=?", new String[]{String.valueOf(s.refSale)});
             }
             d.setTransactionSuccessful();
@@ -264,6 +276,58 @@ public class Db extends SQLiteOpenHelper {
         } finally {
             d.endTransaction();
         }
+    }
+
+    private boolean fullyRefunded(SQLiteDatabase d, long saleId) {
+        Cursor c = d.rawQuery("SELECT (SELECT SUM(qty) FROM sale_items WHERE sale_id=?),"
+                + " (SELECT COALESCE(SUM(si.qty),0) FROM sale_items si JOIN sales s ON s.id=si.sale_id"
+                + " WHERE s.kind='refund' AND s.ref_sale=?)", new String[]{String.valueOf(saleId), String.valueOf(saleId)});
+        boolean done = false;
+        if (c.moveToFirst()) {
+            int sold = c.getInt(0);
+            int back = c.getInt(1);
+            done = sold > 0 && back >= sold;
+        }
+        c.close();
+        return done;
+    }
+
+    public int refundedQty(long saleId, String name) {
+        Cursor c = getReadableDatabase().rawQuery("SELECT COALESCE(SUM(si.qty),0) FROM sale_items si"
+                + " JOIN sales s ON s.id=si.sale_id WHERE s.kind='refund' AND s.ref_sale=? AND si.name=?",
+                new String[]{String.valueOf(saleId), name});
+        int q = c.moveToFirst() ? c.getInt(0) : 0;
+        c.close();
+        return q;
+    }
+
+    public void saveHeld(String label, String data) {
+        ContentValues v = new ContentValues();
+        v.put("ts", System.currentTimeMillis());
+        v.put("label", label);
+        v.put("data", data);
+        getWritableDatabase().insert("held", null, v);
+    }
+
+    public java.util.List<String[]> heldSales() {
+        java.util.List<String[]> out = new ArrayList<>();
+        Cursor c = getReadableDatabase().rawQuery("SELECT id, ts, label, data FROM held ORDER BY id DESC", null);
+        while (c.moveToNext()) out.add(new String[]{c.getString(0), c.getString(1), c.getString(2), c.getString(3)});
+        c.close();
+        return out;
+    }
+
+    public void deleteHeld(long id) {
+        getWritableDatabase().delete("held", "id=?", new String[]{String.valueOf(id)});
+    }
+
+    public long profit(long from, long to) {
+        Cursor c = getReadableDatabase().rawQuery("SELECT COALESCE(SUM(si.total - si.cost*si.qty),0)"
+                + " FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.ts>=? AND s.ts<? AND s.demo=0",
+                new String[]{String.valueOf(from), String.valueOf(to)});
+        long p = c.moveToFirst() ? c.getLong(0) : 0;
+        c.close();
+        return p;
     }
 
     private Model.Sale readSale(Cursor c) {
@@ -303,6 +367,8 @@ public class Db extends SQLiteOpenHelper {
             l.name = c.getString(c.getColumnIndexOrThrow("name"));
             l.price = c.getLong(c.getColumnIndexOrThrow("price"));
             l.qty = c.getInt(c.getColumnIndexOrThrow("qty"));
+            l.cost = c.getLong(c.getColumnIndexOrThrow("cost"));
+            l.discount = c.getLong(c.getColumnIndexOrThrow("discount"));
             out.add(l);
         }
         c.close();
