@@ -1,0 +1,13 @@
+# signing material is never committed
+anir-cashier.jks
+.kspass
+*.jks
+*.keystore
+local.properties
+# build output
+.gradle/
+build/
+app/build/
+*.apk
+*.iml
+.idea/
