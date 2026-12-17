@@ -5,13 +5,15 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: "versionName for this build (optional)"
+        description: "versionName for this build (optional, e.g. 1.0.1)"
         required: false
         default: ""
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
 
@@ -23,9 +25,13 @@ jobs:
 
       - name: Android SDK packages
         run: |
-          echo "SDK root: ${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-33" "build-tools;33.0.2" >/dev/null
+          SM="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          echo "SDK: $ANDROID_SDK_ROOT"
+          ls "$ANDROID_SDK_ROOT/platforms" || true
+          if [ -x "$SM" ]; then
+            yes | "$SM" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            "$SM" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-33" "build-tools;33.0.2" >/dev/null
+          fi
 
       - name: Restore signing material from repository secrets
         env:
@@ -42,10 +48,11 @@ jobs:
 
       - name: Verify signing certificate
         run: |
-          BT="$ANDROID_SDK_ROOT/build-tools/33.0.2"
+          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee /tmp/certs.txt
-          grep -q "3e836e0b95be9863271282e2efa54029ab05250bcc0477269d103fb907c461a5" /tmp/certs.txt \
+          grep -qi "3e836e0b95be9863271282e2efa54029ab05250bcc0477269d103fb907c461a5" /tmp/certs.txt \
             || { echo "::error::APK is not signed with the expected key"; exit 1; }
+          sha256sum app/build/outputs/apk/release/app-release.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
