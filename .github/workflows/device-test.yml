@@ -17,10 +17,37 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm || true
 
+      - name: Set up Gradle 7.6.4
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "7.6.4"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Download the published APK (the build the user installed)
         run: |
-          curl -sSL -o app.apk https://github.com/9nndr/anir-cashier/releases/download/v1.0/AnirCashier-1.0.apk
-          ls -l app.apk && sha256sum app.apk
+          curl -sSL -o old.apk https://github.com/9nndr/anir-cashier/releases/download/v1.0/AnirCashier-1.0.apk
+          ls -l old.apk && sha256sum old.apk
+
+      - name: Build the current source, signed from secrets
+        env:
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          SM="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SM" ]; then yes | "$SM" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null 2>&1 || true; "$SM" --sdk_root="$ANDROID_SDK_ROOT" "platforms;android-33" "build-tools;33.0.2" >/dev/null; fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > anir-cashier.jks
+          printf '%s' "$KEYSTORE_PASSWORD" > .kspass
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk new.apk
+          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs new.apk | grep SHA-256
+          rm -f anir-cashier.jks .kspass
 
       - name: Emulator smoke test
         uses: reactivecircus/android-emulator-runner@v2
@@ -32,7 +59,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: |
-            adb install -r app.apk
+            echo "== install the old v1.0 build and seed one sale"
+            adb install -r old.apk
+            python3 scripts/device_smoke.py --seed || true
+            echo "== upgrade in place with the new build"
+            adb install -r new.apk
+            adb shell dumpsys package com.anir.cashier | grep -E "versionCode|versionName" | head -3
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
