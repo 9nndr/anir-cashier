@@ -1,6 +1,7 @@
 package com.anir.cashier;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -468,5 +469,26 @@ public class AppFlowTest {
             }
         }
         return null;
+    }
+
+    @Test
+    public void crashSummaryIsSanitized() throws Exception {
+        android.content.Context c = RuntimeEnvironment.getApplication();
+        String raw = "2026-12-17 10:00:00\njava.lang.RuntimeException: boom\n\n"
+                + "at com.anir.cashier.SellScreen.onClick(SellScreen.java:123)\n"
+                + "at android.view.View.performClick(View.java:7000)\n"
+                + "at com.example.other.Thing.run(Thing.java:9)\n"
+                + "Caused by: java.io.FileNotFoundException: /data/user/0/com.anir.cashier/files/cashier.db\n";
+        FileOutputStream out = new FileOutputStream(CrashHandler.file(c));
+        out.write(raw.getBytes("UTF-8"));
+        out.close();
+        String s = CrashHandler.summary(c);
+        assertTrue(s.contains("com.anir.cashier.SellScreen"));
+        assertTrue("absolute paths must be redacted", s.contains("<path>"));
+        assertFalse("paths must not survive", s.contains("/data/user"));
+        assertFalse("foreign frames must be dropped", s.contains("com.example"));
+        assertFalse("platform frames must be dropped", s.contains("View.performClick"));
+        CrashHandler.clear(c);
+        assertEquals("\u0645\u0641\u064a\u0634 \u062a\u0641\u0627\u0635\u064a\u0644 \u0645\u062d\u0641\u0648\u0638\u0629", CrashHandler.summary(c));
     }
 }
