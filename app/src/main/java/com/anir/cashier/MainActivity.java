@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        CrashHandler.install(this);
         db = Db.get(this);
         getWindow().getDecorView().setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -55,6 +56,12 @@ public class MainActivity extends Activity {
         root.addView(nav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 62)));
         setContentView(root);
 
+        if (getIntent() != null && getIntent().getBooleanExtra("crash", false)) {
+            nav.setVisibility(View.GONE);
+            content.removeAllViews();
+            content.addView(new CrashScreen(this).build());
+            return;
+        }
         if (db.get("pin_enabled", "1").equals("1")) showLogin();
         else showTab(0);
     }
