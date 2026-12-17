@@ -177,7 +177,9 @@ public class MainActivity extends Activity {
                 return;
             }
         }
-        cart.add(new Model.Line(p.id, p.name, p.price, 1));
+        Model.Line line = new Model.Line(p.id, p.name, p.price, 1);
+        line.cost = p.cost;
+        cart.add(line);
     }
 
     public void clearCart() {
