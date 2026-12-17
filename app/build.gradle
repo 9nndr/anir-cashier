@@ -1,0 +1,50 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.anir.cashier'
+    compileSdk 33
+    defaultConfig {
+        applicationId "com.anir.cashier"
+        minSdk 24
+        targetSdk 33
+        versionCode 1
+        versionName "1.0"
+    }
+    // Signing material is never in the source tree. When the keystore and its
+    // password file are absent (a fresh clone of the public source), the build
+    // still works and produces an unsigned release APK.
+    def ksFile = rootProject.file("anir-cashier.jks")
+    def ksPassFile = rootProject.file(".kspass")
+    def hasSigning = ksFile.exists() && ksPassFile.exists()
+    signingConfigs {
+        if (hasSigning) {
+            release {
+                storeFile ksFile
+                storePassword ksPassFile.text.trim()
+                keyAlias "anircashier"
+                keyPassword ksPassFile.text.trim()
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (hasSigning) signingConfig signingConfigs.release
+        }
+        debug { if (hasSigning) signingConfig signingConfigs.release }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    lint { abortOnError false; checkReleaseBuilds false }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all { it.maxHeapSize = "900m" }
+        }
+    }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = "UTF-8" }
+
+dependencies {
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.11.1'
+}
