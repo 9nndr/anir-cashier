@@ -341,6 +341,8 @@ def _():
         done.append("average ticket tile present")
     if tap("تصدير", required=False, settle=2.5):
         done.append("report export triggered")
+        key(4)
+        time.sleep(1.0)
     tap("اليوم", required=False, settle=1.2)
 
 
@@ -355,6 +357,8 @@ def _():
         tap("حفظ", settle=1.8, note="tax rate saved")
     tap("تغيير رقم الدخول", required=False, settle=1.5)
     tap("إلغاء", required=False, settle=1.2)
+    sh("adb shell input swipe 360 1250 360 450 300")
+    time.sleep(1.2)
     if tap("نسخة احتياطية من البيانات", required=False, settle=3.0):
         done.append("backup triggered")
         key(4)
@@ -389,6 +393,22 @@ def _():
         if has("مرتجع جزئياً") or has("إيصال إرجاع"):
             done.append("partial refund recorded")
     tap("فاتورة جديدة", required=False, settle=2.0)
+
+
+@step("verify-persisted")
+def _():
+    goto_tab("الفواتير")
+    tap("٧ أيام", required=False, settle=1.5)
+    joined = " | ".join(snapshot("invoices-after-refunds"))
+    if "مرتجع" in joined:
+        done.append("refund status visible in the invoice list")
+    else:
+        misses.append("refund status in invoice list")
+    goto_tab("التقارير")
+    j2 = " | ".join(snapshot("reports-after-refunds"))
+    if "مرتجعات" in j2:
+        done.append("reports show the refunds figure after refunds")
+    goto_tab("بيع")
 
 
 @step("stress-taps")
