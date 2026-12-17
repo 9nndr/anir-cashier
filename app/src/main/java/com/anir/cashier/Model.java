@@ -23,6 +23,8 @@ public final class Model {
         public long productId;
         public String name = "";
         public long price;
+        public long cost;
+        public long discount;
         public int qty = 1;
 
         public Line() {}
@@ -35,7 +37,7 @@ public final class Model {
         }
 
         public long total() {
-            return price * qty;
+            return price * qty - discount;
         }
     }
 
