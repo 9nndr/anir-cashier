@@ -100,7 +100,9 @@ public class InvoicesScreen {
             right.addView(Ui.tb(a, M.moneyCur(s.total, a.cur()), 14.5f, s.kind.equals("refund") ? Ui.DANGER : Ui.TXT));
             String tender = s.tender.equals("cash") ? "نقدي" : "بطاقة تجريبي";
             if ("refunded".equals(s.status)) tender = "تم الإرجاع";
-            right.addView(Ui.t(a, tender, 11.5f, s.demo ? Ui.AMBER : Ui.MUTED));
+            else if ("partial".equals(s.status)) tender = "مرتجع جزئياً";
+            boolean warn = s.demo || "partial".equals(s.status);
+            right.addView(Ui.t(a, tender, 11.5f, warn ? Ui.AMBER : Ui.MUTED));
             row.addView(right);
 
             row.setOnClickListener(v -> a.push(new ReceiptScreen(a, s.id).build()));
