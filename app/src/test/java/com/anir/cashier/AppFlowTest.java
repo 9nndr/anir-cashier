@@ -472,6 +472,37 @@ public class AppFlowTest {
     }
 
     @Test
+    public void profitCountsDiscountsAndRefunds() {
+        Db db = Db.get(RuntimeEnvironment.getApplication());
+        Model.Line line = new Model.Line(0, "Test", 10000, 1);
+        line.cost = 4000;
+        Model.Sale sale = new Model.Sale();
+        sale.ts = System.currentTimeMillis();
+        sale.cashier = "t";
+        sale.kind = "sale";
+        sale.subtotal = 10000;
+        sale.discount = 1000;
+        sale.tax = 0;
+        sale.total = 9000;
+        sale.tender = "cash";
+        sale.paid = 9000;
+        long saleId = db.saveSale(sale, java.util.Collections.singletonList(line));
+        assertEquals(5000, db.profit(0, Long.MAX_VALUE));
+        Model.Sale refund = new Model.Sale();
+        refund.ts = System.currentTimeMillis();
+        refund.cashier = "t";
+        refund.kind = "refund";
+        refund.subtotal = -10000;
+        refund.discount = -1000;
+        refund.total = -9000;
+        refund.tender = "cash";
+        refund.paid = -9000;
+        refund.refSale = saleId;
+        db.saveSale(refund, java.util.Collections.singletonList(line));
+        assertEquals(0, db.profit(0, Long.MAX_VALUE));
+    }
+
+    @Test
     public void crashSummaryIsSanitized() throws Exception {
         android.content.Context c = RuntimeEnvironment.getApplication();
         String raw = "2026-12-17 10:00:00\njava.lang.RuntimeException: boom\n\n"
