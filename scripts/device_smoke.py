@@ -405,12 +405,14 @@ def _():
     goto_tab("الفواتير")
     tap("٧ أيام", required=False, settle=1.5)
     joined = " | ".join(snapshot("invoices-after-refunds"))
+    screen("invoices-after-refunds")
     if "مرتجع" in joined:
         done.append("refund status visible in the invoice list")
     else:
         misses.append("refund status in invoice list")
     goto_tab("التقارير")
     j2 = " | ".join(snapshot("reports-after-refunds"))
+    screen("reports-after-refunds")
     if "مرتجعات" in j2:
         done.append("reports show the refunds figure after refunds")
     goto_tab("بيع")
