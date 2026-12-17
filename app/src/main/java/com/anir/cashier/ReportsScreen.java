@@ -71,6 +71,11 @@ public class ReportsScreen {
         grid3.addView(kpi("خصومات", M.money(t.discount), Ui.MUTED), kpiLp(1));
         body.addView(grid3);
 
+        LinearLayout grid4 = Ui.row(a);
+        grid4.addView(kpi("ربح تقديري", M.money(a.db.profit(from, to)), Ui.PRIMARY), kpiLp(0));
+        grid4.addView(kpi("متوسط الفاتورة", M.money(t.salesCount > 0 ? t.salesTotal / t.salesCount : 0), Ui.TXT), kpiLp(1));
+        body.addView(grid4);
+
         LinearLayout chartCard = Ui.card(a);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.setMargins(0, Ui.dp(a, 8), 0, 0);
