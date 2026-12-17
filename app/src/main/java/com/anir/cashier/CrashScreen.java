@@ -15,15 +15,14 @@ public class CrashScreen {
     }
 
     public View build() {
-        String details = CrashHandler.read(a);
-        if (details == null) details = "مفيش تفاصيل محفوظة";
+        final String details = CrashHandler.summary(a);
 
         LinearLayout root = Ui.col(a);
         root.setBackgroundColor(Ui.BG);
         root.setPadding(Ui.dp(a, 16), Ui.dp(a, 24), Ui.dp(a, 16), Ui.dp(a, 14));
 
         root.addView(Ui.tb(a, "التطبيق وقف", 20, Ui.TXT));
-        TextView sub = Ui.t(a, "حصل خطأ ومقدرناش نكمل. التفاصيل تحت، تقدر تبعتها وأنا أصلحها.", 13, Ui.MUTED);
+        TextView sub = Ui.t(a, "حصل خطأ ومقدرناش نكمل. تحت ملخص قصير من غير بيانات عملاء، تقدر تبعته وأنا أصلحه.", 13, Ui.MUTED);
         sub.setPadding(0, Ui.dp(a, 8), 0, Ui.dp(a, 12));
         root.addView(sub);
 
