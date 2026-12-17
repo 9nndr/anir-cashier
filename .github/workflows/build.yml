@@ -21,11 +21,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
-        run: sdkmanager "platforms;android-33" "build-tools;33.0.2" >/dev/null
+      - name: Android SDK packages
+        run: |
+          echo "SDK root: ${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-33" "build-tools;33.0.2" >/dev/null
 
       - name: Restore signing material from repository secrets
         env:
